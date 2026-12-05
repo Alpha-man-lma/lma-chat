@@ -56,6 +56,12 @@ h2{font-size:1.2rem;margin:14px 0 4px}
 @keyframes gfall{to{transform:translateY(115vh) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.gfx{display:none}}
 .vbub{display:flex;align-items:center;gap:8px}.vplay.out{margin:0;padding:6px 12px;border-radius:99px;font-size:.95rem}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--card);color:var(--tx);border:1px solid var(--bd);padding:10px 16px;border-radius:14px;z-index:70;max-width:90vw;text-align:center}
+#callBox{position:fixed;inset:0;z-index:60;background:rgba(14,8,28,.97);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
+#callBox.hide{display:none}
+#callBox .av{width:110px;height:110px;font-size:2.6rem}
+#callBtns{display:flex;flex-direction:column;gap:10px;width:min(320px,90vw);margin-top:14px}
+#callBtns button{margin:0}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:.9rem;color:var(--tx);margin:16px 0 0}
 .chk input{width:auto;margin-top:3px;flex:none}
 .chk a{color:var(--ac)}
@@ -140,7 +146,7 @@ footer a{color:var(--mut)}
       <div id="chat" class="hide">
         <button class="out" id="back" onclick="closeChat()"></button>
         <h2 id="chatName"></h2>
-        <div><button class="out" id="bReport" onclick="toggleRep()"></button> <button class="out" id="bBlock" onclick="blockM()"></button></div>
+        <div><button class="out" id="bReport" onclick="toggleRep()"></button> <button class="out" id="bBlock" onclick="blockM()"></button> <button class="out" id="bCall" type="button" onclick="startCall()"></button></div>
         <div id="rep" class="card hide">
           <label id="rLbl" for="rReason"></label>
           <select id="rReason"><option value="scam"></option><option value="harassment"></option><option value="fake"></option><option value="minor"></option><option value="other"></option></select>
@@ -164,6 +170,8 @@ footer a{color:var(--mut)}
     <button class="out" id="logout" onclick="logout()"></button>
   </div>
 
+  <div id="callBox" class="hide"><div class="av big" id="callAv">📞</div><h2 id="callName"></h2><p id="callStat"></p><div id="callBtns"></div></div>
+
   <footer id="foot"></footer>
 </div>
 
@@ -171,6 +179,7 @@ footer a{color:var(--mut)}
 var SB_URL='https://ndwldtmkhxlgvvpeiuui.supabase.co';
 var SB_KEY='sb_publishable_IxOMKArEFDsrbDEbZwRRYA_rtv0CZ3Q';
 var sb=supabase.createClient(SB_URL,SB_KEY);
+var call=null,callClient=null,callTrack=null,callTimer=null,callPoll=null,callRing=null,callStart=0,callPaid='',incoming=null,callMuted=false;
 var rec=null,recChunks=[],recTimer=null,recStart=0,recStream=null,recMime='',audioEl=null;
 var gifts=[],claimed={},credits=null,verif=null,vcode=null,verifiedIds={};
 var homeTab='mem',pendingPhoto=null,prof=null,members=[],lastId=null,chatWith=null,convs=[],thread=[],chan=null,blockedIds=[];
@@ -182,7 +191,7 @@ fr:{t1:'Rejoignez LMA Chat',t2:'Une communauté de rencontres sérieuse et sécu
 name:'Prénom ou pseudo',email:'Adresse e-mail',pass:'Mot de passe (8 caractères minimum)',birth:'Date de naissance',country:'Pays',
 sendUp:'Créer mon compte',sendIn:'Me connecter',
 young:'Vous devez avoir 18 ans ou plus.',fill:'Remplissez tous les champs. Le mot de passe doit avoir 8 caractères minimum.',
-termsA:'J’ai 18 ans ou plus et j’accepte les',termsB:'conditions d’utilisation et la politique de confidentialité',termsC:'.',needTerms:'Vous devez accepter les conditions d’utilisation pour créer un compte.',footLink:'Conditions et confidentialité',forgot:'Mot de passe oublié ?',credN1:'crédit',voiceBtn:'🎤 Vocal (2 crédits)',voiceRec:'Enregistrement',voiceSend:'Envoyer le vocal',voiceCancel:'Annuler',voiceNoMic:'Micro inaccessible. Autorisez le micro dans votre navigateur.',voiceUnsupported:'Votre navigateur ne permet pas les messages vocaux.',voiceNeedVerif:'Les messages vocaux sont réservés aux profils vérifiés.',voiceSent:'Message vocal envoyé.',voiceWait:'Envoi du vocal…',voicePlayErr:'Lecture impossible.',giftBtn:'🎁 Cadeau',giftSent:'Cadeau envoyé !',rwTitle:'Gagner des crédits',rwText:'Réclamez des crédits gratuits en complétant votre profil.',rw_daily:'Connexion du jour',rw_photo:'Ajouter une photo',rw_bio:'Écrire une présentation',rw_verified:'Faire vérifier mon profil',rwClaim:'Réclamer',rwDoneBtn:'Fait ✓',rwOk:'Crédits ajoutés !',rwNot:'Pas encore possible : terminez d’abord cette tâche.',rwDone:'Déjà réclamé.',credN:'crédits',noCred:'Vous n’avez plus de crédits. L’achat de crédits arrive bientôt.',vTitle:'Vérification du profil',vText:'Un profil vérifié reçoit le badge « Vérifié » et inspire plus confiance. Votre selfie reste privé : seul l’administrateur le voit, et il est supprimé après examen.',vHow:'Écrivez ce code sur une feuille, puis prenez-vous en selfie en tenant la feuille près de votre visage. Le visage et le code doivent être bien visibles.',vSend:'Prendre mon selfie',vStart:'Faire vérifier mon profil',vOk:'Profil vérifié ✓',vWait:'Demande en cours d’examen. Vous aurez le badge dès qu’elle est validée.',vNo:'Demande refusée. Vous pouvez réessayer avec un selfie net.',vSent:'Selfie envoyé. Il sera examiné rapidement.',vBadge:'✓ Vérifié',forgotNeed:'Entrez d’abord votre adresse e-mail dans le champ ci-dessus.',forgotSent:'Si cette adresse existe, un e-mail pour changer le mot de passe vient d’être envoyé. Vérifiez aussi vos spams.',newTitle:'Nouveau mot de passe',newPass:'Nouveau mot de passe (8 caractères minimum)',newSave:'Enregistrer le mot de passe',newOk:'Mot de passe changé.',photoAdd:'Ajouter une photo',photoChange:'Changer ma photo',photoRule:'Photo de votre visage, nette, sans contenu sexuel ni violent. Les photos inappropriées sont supprimées et le compte peut être suspendu.',photoWait:'Envoi de la photo…',photoOk:'Photo enregistrée.',photoOk2:'Photo prête. Appuyez sur « Enregistrer mon profil ».',photoBad:'Choisissez une image JPG, PNG ou WebP.',
+termsA:'J’ai 18 ans ou plus et j’accepte les',termsB:'conditions d’utilisation et la politique de confidentialité',termsC:'.',needTerms:'Vous devez accepter les conditions d’utilisation pour créer un compte.',footLink:'Conditions et confidentialité',forgot:'Mot de passe oublié ?',credN1:'crédit',callBtn:'📞 Appel',callConfirm:'Appel audio : 10 crédits pour 5 minutes, renouvelés automatiquement. Appeler ?',callNeedVerif:'Les appels sont réservés aux profils vérifiés.',callRinging:'Appel en cours…',callIncoming:'vous appelle',callAccept:'Répondre',callDecline:'Refuser',callHang:'Raccrocher',callMute:'Couper le micro',callUnmute:'Réactiver le micro',callConn:'Connexion…',callNoAnswer:'Pas de réponse.',callDeclined:'Appel refusé.',callEnded:'Appel terminé.',callBlocked:'Appel impossible.',callTooMany:'Trop d’appels, réessayez dans une minute.',callErr:'L’appel a échoué. Réessayez.',callCredLow:'Crédits bientôt épuisés : l’appel va se terminer.',voiceBtn:'🎤 Vocal (2 crédits)',voiceRec:'Enregistrement',voiceSend:'Envoyer le vocal',voiceCancel:'Annuler',voiceNoMic:'Micro inaccessible. Autorisez le micro dans votre navigateur.',voiceUnsupported:'Votre navigateur ne permet pas les messages vocaux.',voiceNeedVerif:'Les messages vocaux sont réservés aux profils vérifiés.',voiceSent:'Message vocal envoyé.',voiceWait:'Envoi du vocal…',voicePlayErr:'Lecture impossible.',giftBtn:'🎁 Cadeau',giftSent:'Cadeau envoyé !',rwTitle:'Gagner des crédits',rwText:'Réclamez des crédits gratuits en complétant votre profil.',rw_daily:'Connexion du jour',rw_photo:'Ajouter une photo',rw_bio:'Écrire une présentation',rw_verified:'Faire vérifier mon profil',rwClaim:'Réclamer',rwDoneBtn:'Fait ✓',rwOk:'Crédits ajoutés !',rwNot:'Pas encore possible : terminez d’abord cette tâche.',rwDone:'Déjà réclamé.',credN:'crédits',noCred:'Vous n’avez plus de crédits. L’achat de crédits arrive bientôt.',vTitle:'Vérification du profil',vText:'Un profil vérifié reçoit le badge « Vérifié » et inspire plus confiance. Votre selfie reste privé : seul l’administrateur le voit, et il est supprimé après examen.',vHow:'Écrivez ce code sur une feuille, puis prenez-vous en selfie en tenant la feuille près de votre visage. Le visage et le code doivent être bien visibles.',vSend:'Prendre mon selfie',vStart:'Faire vérifier mon profil',vOk:'Profil vérifié ✓',vWait:'Demande en cours d’examen. Vous aurez le badge dès qu’elle est validée.',vNo:'Demande refusée. Vous pouvez réessayer avec un selfie net.',vSent:'Selfie envoyé. Il sera examiné rapidement.',vBadge:'✓ Vérifié',forgotNeed:'Entrez d’abord votre adresse e-mail dans le champ ci-dessus.',forgotSent:'Si cette adresse existe, un e-mail pour changer le mot de passe vient d’être envoyé. Vérifiez aussi vos spams.',newTitle:'Nouveau mot de passe',newPass:'Nouveau mot de passe (8 caractères minimum)',newSave:'Enregistrer le mot de passe',newOk:'Mot de passe changé.',photoAdd:'Ajouter une photo',photoChange:'Changer ma photo',photoRule:'Photo de votre visage, nette, sans contenu sexuel ni violent. Les photos inappropriées sont supprimées et le compte peut être suspendu.',photoWait:'Envoi de la photo…',photoOk:'Photo enregistrée.',photoOk2:'Photo prête. Appuyez sur « Enregistrer mon profil ».',photoBad:'Choisissez une image JPG, PNG ou WebP.',
 check:'Compte créé. Ouvrez votre boîte mail et appuyez sur le lien de confirmation, puis connectez-vous.',
 badLogin:'E-mail ou mot de passe incorrect, ou e-mail non confirmé.',err:'Une erreur est survenue. Réessayez dans un instant.',
 hello:'Bienvenue',complete:'Complétez votre profil pour découvrir les membres.',tMem:'Membres',tMe:'Mon profil',pName:'Prénom ou pseudo',pAge:'Âge',pCity:'Ville',pCountry:'Pays',pBio:'Présentation (300 caractères maximum)',pSave:'Enregistrer mon profil',psaved:'Profil enregistré.',pfill:'Indiquez un prénom et un âge entre 18 et 99.',none:'Aucun autre membre pour l’instant. Vous êtes parmi les premiers.',yrs:'ans',tMsg:'Messages',report:'Signaler',block:'Bloquer',confirmBlock:'Bloquer ce membre ? Vous ne verrez plus ses messages ni son profil.',rLbl:'Motif',rDet:'Détails (facultatif)',rSend:'Envoyer le signalement',reported:'Merci. Votre signalement a été envoyé.',rs:'Arnaque ou demande d’argent',rh:'Harcèlement ou insultes',rf:'Faux profil',rm:'Personne qui semble mineure',ro:'Autre',write:'Écrire',open:'Ouvrir',back:'Retour',mSend:'Envoyer (1 crédit)',ph:'Votre message…',you:'Vous',noConv:'Aucune conversation. Écrivez à un membre depuis l’onglet Membres.',rule:'Pour votre sécurité : ne partagez jamais de numéro, de carte bancaire ni d’argent.',blocked:'Message refusé : il est interdit de partager des numéros de téléphone, des liens, des réseaux sociaux (WhatsApp, etc.) ou des informations bancaires.',out:'Se déconnecter',
@@ -191,7 +200,7 @@ en:{t1:'Join LMA Chat',t2:'A serious, secure dating community from Africa to Eur
 name:'First name or nickname',email:'Email address',pass:'Password (8 characters minimum)',birth:'Date of birth',country:'Country',
 sendUp:'Create my account',sendIn:'Log in',
 young:'You must be 18 or older.',fill:'Fill in all fields. The password needs at least 8 characters.',
-termsA:'I am 18 or older and I accept the',termsB:'terms of use and privacy policy',termsC:'.',needTerms:'You must accept the terms of use to create an account.',footLink:'Terms and privacy',forgot:'Forgot password?',credN1:'credit',voiceBtn:'🎤 Voice (2 credits)',voiceRec:'Recording',voiceSend:'Send voice message',voiceCancel:'Cancel',voiceNoMic:'Microphone unavailable. Allow the microphone in your browser.',voiceUnsupported:'Your browser does not support voice messages.',voiceNeedVerif:'Voice messages are for verified profiles only.',voiceSent:'Voice message sent.',voiceWait:'Sending voice message…',voicePlayErr:'Playback failed.',giftBtn:'🎁 Gift',giftSent:'Gift sent!',rwTitle:'Earn credits',rwText:'Claim free credits by completing your profile.',rw_daily:'Daily login',rw_photo:'Add a photo',rw_bio:'Write an introduction',rw_verified:'Verify my profile',rwClaim:'Claim',rwDoneBtn:'Done ✓',rwOk:'Credits added!',rwNot:'Not possible yet: finish this task first.',rwDone:'Already claimed.',credN:'credits',noCred:'You have no credits left. Buying credits is coming soon.',vTitle:'Profile verification',vText:'A verified profile gets the “Verified” badge and inspires more trust. Your selfie stays private: only the administrator sees it, and it is deleted after review.',vHow:'Write this code on a sheet of paper, then take a selfie holding the sheet next to your face. Your face and the code must be clearly visible.',vSend:'Take my selfie',vStart:'Verify my profile',vOk:'Profile verified ✓',vWait:'Request under review. You will get the badge once it is approved.',vNo:'Request declined. You can try again with a clear selfie.',vSent:'Selfie sent. It will be reviewed soon.',vBadge:'✓ Verified',forgotNeed:'First enter your email address in the field above.',forgotSent:'If this address exists, an email to change your password has just been sent. Also check your spam folder.',newTitle:'New password',newPass:'New password (8 characters minimum)',newSave:'Save password',newOk:'Password changed.',photoAdd:'Add a photo',photoChange:'Change my photo',photoRule:'A clear photo of your face, with no sexual or violent content. Inappropriate photos are removed and the account may be suspended.',photoWait:'Uploading photo…',photoOk:'Photo saved.',photoOk2:'Photo ready. Tap “Save my profile”.',photoBad:'Choose a JPG, PNG or WebP image.',
+termsA:'I am 18 or older and I accept the',termsB:'terms of use and privacy policy',termsC:'.',needTerms:'You must accept the terms of use to create an account.',footLink:'Terms and privacy',forgot:'Forgot password?',credN1:'credit',callBtn:'📞 Call',callConfirm:'Audio call: 10 credits for 5 minutes, renewed automatically. Call?',callNeedVerif:'Calls are for verified profiles only.',callRinging:'Calling…',callIncoming:'is calling you',callAccept:'Answer',callDecline:'Decline',callHang:'Hang up',callMute:'Mute microphone',callUnmute:'Unmute microphone',callConn:'Connecting…',callNoAnswer:'No answer.',callDeclined:'Call declined.',callEnded:'Call ended.',callBlocked:'Call not possible.',callTooMany:'Too many calls, try again in a minute.',callErr:'The call failed. Please try again.',callCredLow:'Credits running low: the call will end soon.',voiceBtn:'🎤 Voice (2 credits)',voiceRec:'Recording',voiceSend:'Send voice message',voiceCancel:'Cancel',voiceNoMic:'Microphone unavailable. Allow the microphone in your browser.',voiceUnsupported:'Your browser does not support voice messages.',voiceNeedVerif:'Voice messages are for verified profiles only.',voiceSent:'Voice message sent.',voiceWait:'Sending voice message…',voicePlayErr:'Playback failed.',giftBtn:'🎁 Gift',giftSent:'Gift sent!',rwTitle:'Earn credits',rwText:'Claim free credits by completing your profile.',rw_daily:'Daily login',rw_photo:'Add a photo',rw_bio:'Write an introduction',rw_verified:'Verify my profile',rwClaim:'Claim',rwDoneBtn:'Done ✓',rwOk:'Credits added!',rwNot:'Not possible yet: finish this task first.',rwDone:'Already claimed.',credN:'credits',noCred:'You have no credits left. Buying credits is coming soon.',vTitle:'Profile verification',vText:'A verified profile gets the “Verified” badge and inspires more trust. Your selfie stays private: only the administrator sees it, and it is deleted after review.',vHow:'Write this code on a sheet of paper, then take a selfie holding the sheet next to your face. Your face and the code must be clearly visible.',vSend:'Take my selfie',vStart:'Verify my profile',vOk:'Profile verified ✓',vWait:'Request under review. You will get the badge once it is approved.',vNo:'Request declined. You can try again with a clear selfie.',vSent:'Selfie sent. It will be reviewed soon.',vBadge:'✓ Verified',forgotNeed:'First enter your email address in the field above.',forgotSent:'If this address exists, an email to change your password has just been sent. Also check your spam folder.',newTitle:'New password',newPass:'New password (8 characters minimum)',newSave:'Save password',newOk:'Password changed.',photoAdd:'Add a photo',photoChange:'Change my photo',photoRule:'A clear photo of your face, with no sexual or violent content. Inappropriate photos are removed and the account may be suspended.',photoWait:'Uploading photo…',photoOk:'Photo saved.',photoOk2:'Photo ready. Tap “Save my profile”.',photoBad:'Choose a JPG, PNG or WebP image.',
 check:'Account created. Open your inbox, tap the confirmation link, then log in.',
 badLogin:'Wrong email or password, or email not confirmed.',err:'Something went wrong. Please try again shortly.',
 hello:'Welcome',complete:'Complete your profile to discover members.',tMem:'Members',tMe:'My profile',pName:'First name or nickname',pAge:'Age',pCity:'City',pCountry:'Country',pBio:'About you (300 characters max)',pSave:'Save my profile',psaved:'Profile saved.',pfill:'Enter a name and an age between 18 and 99.',none:'No other members yet. You are among the first.',yrs:'years old',tMsg:'Messages',report:'Report',block:'Block',confirmBlock:'Block this member? You will no longer see their messages or profile.',rLbl:'Reason',rDet:'Details (optional)',rSend:'Send report',reported:'Thank you. Your report has been sent.',rs:'Scam or request for money',rh:'Harassment or insults',rf:'Fake profile',rm:'Person who seems underage',ro:'Other',write:'Message',open:'Open',back:'Back',mSend:'Send (1 credit)',ph:'Your message…',you:'You',noConv:'No conversations yet. Write to a member from the Members tab.',rule:'For your safety: never share a phone number, a bank card or money.',blocked:'Message refused: sharing phone numbers, links, social apps (WhatsApp, etc.) or banking details is not allowed.',out:'Log out',
@@ -416,11 +425,193 @@ async function playVoice(path){
     audioEl.play().catch(function(){mmsg(d.voicePlayErr,'er')});
   }catch(e){mmsg(d.voicePlayErr,'er')}
 }
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function toast(t){
+  var e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);
+  setTimeout(function(){if(e.parentNode)e.parentNode.removeChild(e)},3800);
+}
+function loadAgora(){
+  return new Promise(function(res,rej){
+    if(window.AgoraRTC){res();return}
+    var sc=document.createElement('script');sc.src='https://download.agora.io/sdk/release/AgoraRTC_N-4.24.8.js';
+    sc.onload=function(){res()};sc.onerror=function(){rej(new Error('sdk'))};document.head.appendChild(sc);
+  });
+}
+async function fnErr(e){
+  try{if(e&&e.context&&e.context.json){var j=await e.context.json();return j.error||''}}catch(x){}
+  return String((e&&e.message)||'');
+}
+function cbtn(txt,cls,fn){var b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;b.onclick=fn;return b}
+function showCall(name,stat,btns){
+  $('callName').textContent=name;$('callStat').textContent=stat;
+  var box=$('callBtns');box.textContent='';btns.forEach(function(b){box.appendChild(b)});
+  $('callBox').className='';
+}
+function hideCall(){$('callBox').className='hide'}
+async function startCall(){
+  var d=T[L];
+  if(call||incoming||!chatWith)return;
+  if(!verifiedIds[user.id]){mmsg(d.callNeedVerif,'er');return}
+  if(credits!==null&&credits<10){mmsg(d.noCred,'er');return}
+  if(!confirm(d.callConfirm))return;
+  var r=await sb.rpc('start_call',{p_callee:chatWith.id});
+  if(r.error){
+    var m=String(r.error.message);
+    mmsg(m.indexOf('no_credits')>=0?d.noCred:(m.indexOf('not_verified')>=0?d.callNeedVerif:(m.indexOf('blocked')>=0?d.callBlocked:(m.indexOf('too_many')>=0?d.callTooMany:d.callErr))),'er');
+    return;
+  }
+  call={id:r.data,role:'caller',peer:chatWith.name,connected:false,joining:false};
+  showCall(call.peer,d.callRinging,[cbtn(d.callHang,'out',function(){hangUp('cancel')})]);
+  callRing=setTimeout(function(){if(call&&!call.connected){hangUp('missed',T[L].callNoAnswer)}},45000);
+  startCallPoll();
+}
+function startCallPoll(){
+  if(callPoll){clearInterval(callPoll)}
+  callPoll=setInterval(async function(){
+    if(!call)return;
+    try{
+      var r=await sb.from('calls').select('status').eq('id',call.id).maybeSingle();
+      var st=r.data?r.data.status:null,d=T[L];
+      if(!st)return;
+      if(call&&call.role==='caller'&&!call.joining&&st==='accepted'){connectCall()}
+      else if(st==='declined'){hangUp('remote',d.callDeclined)}
+      else if(st==='cancelled'||st==='missed'||st==='ended'){hangUp('remote',d.callEnded)}
+    }catch(e){}
+  },2500);
+}
+async function fetchCallToken(){
+  try{
+    var r=await sb.functions.invoke('rtc-token',{body:{call_id:call.id}});
+    if(!r.error&&r.data&&r.data.token){return {data:r.data}}
+    return {code:await fnErr(r.error)};
+  }catch(e){return {code:'network'}}
+}
+async function connectCall(){
+  var d=T[L];
+  if(!call||call.joining)return;
+  call.joining=true;
+  if(callRing){clearTimeout(callRing);callRing=null}
+  showCall(call.peer,d.callConn,[cbtn(d.callHang,'out',function(){hangUp('ended')})]);
+  try{
+    await loadAgora();
+    var t=null,code='';
+    for(var i=0;i<8&&call;i++){
+      var r=await fetchCallToken();
+      if(r.data){t=r.data;break}
+      code=r.code;
+      if(code==='no_credits'){hangUp('error',d.noCred);return}
+      if(code==='not_paid'||i<2){await sleep(1500);continue}
+      break;
+    }
+    if(!call)return;
+    if(!t){hangUp('error',d.callErr);return}
+    callClient=AgoraRTC.createClient({mode:'rtc',codec:'vp8'});
+    callClient.on('user-published',async function(u,mt){
+      try{await callClient.subscribe(u,mt);if(mt==='audio'&&u.audioTrack){u.audioTrack.play()}}catch(e){}
+    });
+    callClient.on('user-left',function(){if(call&&call.connected){hangUp('remote',T[L].callEnded)}});
+    callClient.on('token-privilege-will-expire',renewCallToken);
+    callClient.on('token-privilege-did-expire',function(){hangUp('expired',T[L].callEnded)});
+    await callClient.join(t.app_id,t.channel,t.token,t.uid);
+    try{callTrack=await AgoraRTC.createMicrophoneAudioTrack()}catch(e){hangUp('error',d.voiceNoMic);return}
+    await callClient.publish([callTrack]);
+    if(!call){return}
+    call.connected=true;callPaid=t.paid_until;callStart=Date.now();callMuted=false;
+    loadCredits().then(renderCred);
+    callScreen();
+    callTimer=setInterval(callTick,1000);
+  }catch(e){hangUp('error',T[L].callErr)}
+}
+function callScreen(){
+  var d=T[L],mb=cbtn(d.callMute,'out',function(){
+    callMuted=!callMuted;
+    try{if(callTrack){callTrack.setMuted(callMuted)}}catch(e){}
+    mb.textContent=callMuted?d.callUnmute:d.callMute;
+  });
+  showCall(call.peer,'0:00',[mb,cbtn(d.callHang,'go',function(){hangUp('ended')})]);
+}
+function callTick(){
+  if(!call||!call.connected)return;
+  var s=Math.floor((Date.now()-callStart)/1000),m=Math.floor(s/60),x=s%60;
+  $('callStat').textContent=m+':'+(x<10?'0':'')+x;
+}
+async function renewCallToken(){
+  var prev=callPaid;
+  for(var i=0;i<7&&call&&call.connected;i++){
+    var r=await fetchCallToken();
+    if(r.data){
+      try{await callClient.renewToken(r.data.token)}catch(e){}
+      if(r.data.paid_until!==prev){callPaid=r.data.paid_until;loadCredits().then(renderCred);return}
+    }else if(r.code==='no_credits'){toast(T[L].callCredLow);return}
+    await sleep(4000);
+  }
+}
+async function hangUp(kind,msg){
+  var c=call;if(!c)return;
+  call=null;
+  if(callTimer){clearInterval(callTimer);callTimer=null}
+  if(callPoll){clearInterval(callPoll);callPoll=null}
+  if(callRing){clearTimeout(callRing);callRing=null}
+  try{if(callTrack){callTrack.stop();callTrack.close()}}catch(e){}
+  try{if(callClient){await callClient.leave()}}catch(e){}
+  callTrack=null;callClient=null;
+  hideCall();
+  if(msg){toast(msg)}
+  if(kind!=='remote'){try{await sb.rpc('end_call',{p_call:c.id,p_reason:kind==='missed'?'missed':'ended'})}catch(e){}}
+  loadCredits().then(renderCred);
+}
+async function onIncoming(row){
+  if(!row||!user||call||incoming||row.callee_id!==user.id)return;
+  if(row.status&&row.status!=='ringing')return;
+  incoming={id:row.id,name:'?',timer:null};
+  var inc=incoming;
+  try{var r=await sb.from('profiles').select('display_name').eq('id',row.caller_id).maybeSingle();if(r.data&&r.data.display_name){inc.name=r.data.display_name}}catch(e){}
+  if(incoming!==inc)return;
+  var d=T[L];
+  if(navigator.vibrate){try{navigator.vibrate([300,150,300,150,300])}catch(e){}}
+  showCall(inc.name,d.callIncoming,[cbtn(d.callAccept,'go',acceptCall),cbtn(d.callDecline,'out',declineCall)]);
+  inc.timer=setTimeout(function(){if(incoming===inc){clearIncoming()}},60000);
+}
+function clearIncoming(){
+  if(incoming&&incoming.timer){clearTimeout(incoming.timer)}
+  incoming=null;
+  if(!call){hideCall()}
+}
+async function acceptCall(){
+  var inc=incoming;if(!inc)return;
+  try{
+    var r=await sb.rpc('answer_call',{p_call:inc.id,p_accept:true});
+    if(r.error){toast(T[L].callEnded);clearIncoming();return}
+  }catch(e){clearIncoming();return}
+  if(inc.timer){clearTimeout(inc.timer)}
+  incoming=null;
+  call={id:inc.id,role:'callee',peer:inc.name,connected:false,joining:false};
+  startCallPoll();connectCall();
+}
+async function declineCall(){
+  var inc=incoming;if(!inc)return;
+  clearIncoming();
+  try{await sb.rpc('answer_call',{p_call:inc.id,p_accept:false})}catch(e){}
+}
+async function pollIncoming(){
+  if(!user||!prof)return;
+  try{
+    if(incoming){
+      var r0=await sb.from('calls').select('status').eq('id',incoming.id).maybeSingle();
+      if(!r0.data||r0.data.status!=='ringing'){clearIncoming()}
+      return;
+    }
+    if(call)return;
+    var since=new Date(Date.now()-60000).toISOString();
+    var r=await sb.from('calls').select('id,caller_id,callee_id,status').eq('callee_id',user.id).eq('status','ringing').gte('created_at',since).limit(1);
+    if(r.data&&r.data[0]){onIncoming(r.data[0])}
+  }catch(e){}
+}
 function todayKey(){return 'daily-'+new Date().toISOString().slice(0,10)}
 function rwmsg(t,c){$('rwmsg').textContent=t;$('rwmsg').className='msg '+(c||'')}
 function renderRewards(){
   var d=T[L],box=$('rBox');
-  $('bGift').textContent=d.giftBtn;$('bVoice').textContent=d.voiceBtn;$('recSend').textContent=d.voiceSend;$('recCancel').textContent=d.voiceCancel;
+  $('bGift').textContent=d.giftBtn;$('bVoice').textContent=d.voiceBtn;$('bCall').textContent=d.callBtn;$('recSend').textContent=d.voiceSend;$('recCancel').textContent=d.voiceCancel;
   if(!prof||!user){box.className='vbox hide';return}
   box.className='vbox';
   $('rTitle').textContent=d.rwTitle;$('rText').textContent=d.rwText;
@@ -604,7 +795,7 @@ function subscribe(){
   chan=sb.channel('inbox').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'recipient_id=eq.'+user.id},function(pl){if(pl&&pl.new&&pl.new.gift_id){playGift(giftOf(pl.new.gift_id),null)}
     if(chatWith)loadThread();
     loadConvs().then(render);
-  }).subscribe();
+  }).on('postgres_changes',{event:'INSERT',schema:'public',table:'calls',filter:'callee_id=eq.'+user.id},function(pl){if(pl&&pl.new){onIncoming(pl.new)}}).subscribe();
 }
 function setL(x){L=x;render()}
 function setTab(x){tab=x;msg('');render()}
@@ -652,8 +843,9 @@ async function saveNewP(){
   }catch(e){nmsg(d.err,'er')}
   finally{$('newSave').disabled=false}
 }
-async function logout(){try{await Promise.race([sb.auth.signOut({scope:'local'}),new Promise(function(r){setTimeout(r,2500)})])}catch(e){}setUser(null)}
+async function logout(){if(call){hangUp('ended')}try{await Promise.race([sb.auth.signOut({scope:'local'}),new Promise(function(r){setTimeout(r,2500)})])}catch(e){}setUser(null)}
 function setUser(u){user=u;var id=u?u.id:null;if(id!==lastId){lastId=id;prof=null;members=[];if(!u){if(chan){sb.removeChannel(chan);chan=null}chatWith=null;convs=[];thread=[];blockedIds=[];verifiedIds={};verif=null;vcode=null;credits=null;gifts=[];claimed={}}if(u)loadHome()}render()}
+setInterval(function(){pollIncoming()},5000);
 sb.auth.onAuthStateChange(function(ev,session){if(ev==='PASSWORD_RECOVERY')recovery=true;setUser(session?session.user:null)});
 sb.auth.getSession().then(function(r){setUser(r.data.session?r.data.session.user:null)});
 render();
